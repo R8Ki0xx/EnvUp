@@ -1,0 +1,72 @@
+{{ header }}
+# 服务 {{ name }}（Java {{ spec.runtime }}，{% block framework_name %}通用项目{% endblock %}）
+# 多阶段构建：build 用 JDK 编译打包 → dev 开发 / runtime 只用 JRE 运行
+
+# 官方 Eclipse Temurin JDK，固定大版本；同时支持 amd64 和 arm64
+FROM eclipse-temurin:{{ spec.runtime }}-jdk AS build
+WORKDIR /build
+{% if system_packages %}
+RUN apt-get update && apt-get install -y --no-install-recommends {{ system_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
+{% endif %}
+{% if not facts.has_wrapper %}
+{% if facts.maven %}
+# 项目没有 mvnw，从系统软件源安装 Maven
+RUN apt-get update && apt-get install -y --no-install-recommends maven && rm -rf /var/lib/apt/lists/*
+{% else %}
+# 项目没有 gradlew，下载固定版本的 Gradle
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-{{ facts.gradle_version }}-bin.zip \
+    && unzip -q /tmp/gradle.zip -d /opt && rm /tmp/gradle.zip \
+    && ln -s /opt/gradle-{{ facts.gradle_version }}/bin/gradle /usr/local/bin/gradle
+{% endif %}
+{% endif %}
+{% if not facts.multi_module %}
+# 先只复制构建脚本并下载依赖：只改源码时可以复用这一层缓存
+COPY {{ facts.build_files | join(" ") }} ./
+{% if facts.has_wrapper %}
+COPY {{ facts.wrapper }} ./
+{% if facts.wrapper_dir %}
+COPY {{ facts.wrapper_dir }} {{ facts.wrapper_dir }}
+{% endif %}
+# 去掉 Windows 换行符，否则脚本无法在 Linux 里执行
+RUN sed -i 's/\r$//' {{ facts.wrapper }} && chmod +x {{ facts.wrapper }}
+{% endif %}
+{% if facts.maven %}
+RUN {{ tool }} -B -q dependency:go-offline || true
+{% else %}
+RUN {{ tool }} dependencies --no-daemon -q > /dev/null 2>&1 || true
+{% endif %}
+{% endif %}
+COPY . .
+{% if facts.has_wrapper %}
+RUN sed -i 's/\r$//' {{ facts.wrapper }} && chmod +x {{ facts.wrapper }}
+{% endif %}
+# 编译打包（跳过测试，测试应在 CI 里跑）
+RUN {{ spec.build or default_build }}
+# 取体积最大的 jar（可执行包），统一改名
+RUN mkdir -p /out && cp "$(ls -S {{ facts.jar_dir }}/*.jar | grep -vE -- '-(sources|javadoc|plain)\.jar$' | head -n 1)" /out/app.jar
+
+FROM build AS dev
+# 开发阶段：保留 JDK 和构建工具
+RUN mkdir -p target && cp /out/app.jar target/app.jar && useradd --system --create-home app && chown -R app /build
+USER app
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+CMD {{ command }}
+
+# 运行阶段：只需要 JRE，镜像更小
+FROM eclipse-temurin:{{ spec.runtime }}-jre AS runtime
+{% if system_packages %}
+RUN apt-get update && apt-get install -y --no-install-recommends {{ system_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
+{% endif %}
+# 创建非 root 用户
+RUN useradd --system --create-home app
+WORKDIR /app
+RUN chown app /app
+COPY --from=build --chown=app /out/app.jar target/app.jar
+USER app
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+CMD {{ command }}

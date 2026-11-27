@@ -90,9 +90,11 @@ class DirContext:
     ) -> Iterator[tuple[str, int, re.Match[str]]]:
         """Yield ``(path, line, match)`` for every non-comment line that matches."""
         regex = re.compile(pattern, flags)
+        # Cheap whole file test first: most files match none of the patterns.
+        prefilter = re.compile(pattern, flags | re.MULTILINE)
         for path in paths:
             text = self.files.read(path)
-            if text is None:
+            if text is None or not prefilter.search(text):
                 continue
             for number, line in enumerate(text.splitlines(), start=1):
                 if line.lstrip().startswith(("#", "//", "*")):
@@ -138,7 +140,7 @@ class DirContext:
 
 class Detector(ABC):
     language: ClassVar[str]
-    # Name of the Dockerfile template under generator/templates.
+    # Folder under generator/templates; "<framework>.Dockerfile.j2" wins over base.
     template: ClassVar[str]
     # Dependency package name -> dependency service type.
     service_packages: ClassVar[dict[str, str]] = {}

@@ -39,7 +39,7 @@ _REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._\-]*)\s*(\[[^\]]*\])?\s*
 
 class PythonDetector(Detector):
     language = "python"
-    template = "python.Dockerfile.j2"
+    template = "python"
     service_packages = {
         "mysqlclient": "mysql",
         "pymysql": "mysql",
@@ -432,7 +432,7 @@ class PythonDetector(Detector):
         runtime_packages: list[str] = []
         if "mysqlclient" in names:
             build_packages += ["build-essential", "pkg-config", "default-libmysqlclient-dev"]
-            runtime_packages += ["default-libmysqlclient-dev"]
+            runtime_packages += ["libmariadb3"]
         if "psycopg2" in names:
             build_packages += ["build-essential", "libpq-dev"]
             runtime_packages += ["libpq5"]
@@ -473,8 +473,15 @@ class PythonDetector(Detector):
             "has_pipfile_lock": ctx.has("Pipfile.lock"),
             "build_packages": sorted(set(build_packages)),
             "runtime_packages": sorted(set(runtime_packages)),
+            "needs_source": self._needs_source(ctx, requirement_files),
             "extra_pip_packages": extra_packages,
         }
+
+    @staticmethod
+    def _needs_source(ctx: DirContext, requirement_files: list[str]) -> bool:
+        """``-e .`` style entries can only be installed once the sources are there."""
+        local = re.compile(r"^\s*(?:-e\b|\.{1,2}(?:/|\[|\s*$))", re.MULTILINE)
+        return any(local.search(ctx.files.read(path) or "") for path in requirement_files)
 
     def devcontainer_extensions(self, spec: ServiceSpec) -> list[str]:
         extensions = ["ms-python.python", "ms-python.vscode-pylance"]

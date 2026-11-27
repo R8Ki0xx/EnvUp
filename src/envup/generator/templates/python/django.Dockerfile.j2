@@ -1,0 +1,5 @@
+{% extends "python/base.Dockerfile.j2" %}
+{% block framework_name %}Django{% endblock %}
+{% block env %}
+# 提示：首次启动后如需建表，运行 docker compose exec {{ name }} python manage.py migrate
+{% endblock %}

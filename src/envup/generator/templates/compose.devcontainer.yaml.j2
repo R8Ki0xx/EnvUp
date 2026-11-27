@@ -1,0 +1,10 @@
+{{ header }}
+# 只在 Dev Container 里叠加使用：使用开发阶段，并挂载源码
+# 相对路径以 compose.yaml 所在目录为基准
+services:
+  {{ service }}:
+    build:
+      target: dev   # 使用带完整工具链的开发阶段
+    volumes:
+      - ".:/workspace:cached"   # 把项目源码挂进容器
+    command: ["sleep", "infinity"]   # 容器保持运行，由你在编辑器里启动程序
