@@ -49,7 +49,7 @@ def run_script(pm: str, name: str, extra: str = "") -> str:
 
 class NodeDetector(Detector):
     language = "node"
-    template = "node.Dockerfile.j2"
+    template = "node"
     service_packages = {
         "mysql": "mysql",
         "mysql2": "mysql",

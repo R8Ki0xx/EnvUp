@@ -86,6 +86,7 @@ class ServiceSpec(BaseModel):
     ports: list[int] = Field(default_factory=list)
     env: list[str] = Field(default_factory=list)
     environment: dict[str, str] = Field(default_factory=dict)
+    depends_on: list[DependencyType] = Field(default_factory=list)
     system_packages: list[str] = Field(default_factory=list)
 
     @field_validator("runtime", mode="before")

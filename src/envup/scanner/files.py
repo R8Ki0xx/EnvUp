@@ -109,13 +109,18 @@ class ProjectFiles:
         ]
 
     def _safe_path(self, relative: str) -> Path | None:
-        path = self.root / PurePosixPath(relative)
-        if is_secret_path(path):
+        # Only files the walk listed can be opened: that excludes secret files,
+        # ignored folders and anything reached through ``..``.
+        if relative not in self._file_set:
             return None
+        path = self.root / PurePosixPath(relative)
         try:
-            if not path.resolve().is_relative_to(self.root):
+            # A symlink may point at a secret or outside the project.
+            if path.is_symlink() and (
+                is_secret_path(path) or not path.resolve().is_relative_to(self.root)
+            ):
                 return None
-            if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+            if path.stat().st_size > MAX_FILE_BYTES or not path.is_file():
                 return None
         except OSError:
             return None

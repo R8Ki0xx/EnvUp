@@ -70,7 +70,7 @@ class _Pom:
 
 class JavaDetector(Detector):
     language = "java"
-    template = "java.Dockerfile.j2"
+    template = "java"
     service_packages = {
         "mysql-connector-j": "mysql",
         "mysql-connector-java": "mysql",
