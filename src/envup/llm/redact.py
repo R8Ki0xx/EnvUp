@@ -1,0 +1,45 @@
+"""Remove secrets from text before it is stored in run logs or sent to an LLM."""
+
+from __future__ import annotations
+
+import re
+
+from envup.security import SECRET_NAME, SECRET_PATTERNS, URL_PASSWORD, is_placeholder
+
+MASK = "[REDACTED]"
+
+# KEY=value / "key": "value" / password: value, where the key sounds secret.
+_ASSIGNMENT = re.compile(
+    r"(?P<key>[A-Za-z0-9_.\-]*(?:password|passwd|pwd|secret|token|api[_\-]?key|access[_\-]?key|"
+    r"private[_\-]?key|credential)[A-Za-z0-9_.\-]*[\"']?\s*(?:=>|=|:)\s*)"
+    r"(?P<value>\"[^\"\r\n]*\"|'[^'\r\n]*'|\$\{[^}\r\n]*\}|[^\s,;&\"'}\]]+)",
+    re.IGNORECASE,
+)
+_AUTH_HEADER = re.compile(r"(?P<key>\b(?:Bearer|Basic)\s+)(?P<value>[A-Za-z0-9+/._\-=]{8,})")
+
+
+def _mask_assignment(match: re.Match[str]) -> str:
+    value = match.group("value")
+    if is_placeholder(value) or value.strip("\"'") in ("true", "false", "null", "None"):
+        return match.group(0)
+    quote = value[0] if value[0] in "\"'" else ""
+    return f"{match.group('key')}{quote}{MASK}{quote}"
+
+
+def redact(text: str) -> str:
+    for _, pattern in SECRET_PATTERNS:
+        text = pattern.sub(MASK, text)
+
+    def mask_url(match: re.Match[str]) -> str:
+        password = match.group("password")
+        # References such as ${VAR} are not secrets; everything else is hidden.
+        if password.startswith("$"):
+            return match.group(0)
+        return match.group("prefix") + MASK
+
+    text = URL_PASSWORD.sub(mask_url, text)
+    text = _AUTH_HEADER.sub(lambda m: m.group("key") + MASK, text)
+    return _ASSIGNMENT.sub(_mask_assignment, text)
+
+
+__all__ = ["MASK", "SECRET_NAME", "redact"]
