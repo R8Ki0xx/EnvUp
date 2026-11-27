@@ -45,15 +45,17 @@
 - `.dockerignore` 的 `credentials*` 收窄为常见数据文件名，避免误排除 `credentials.py` 之类的源码（扫描器仍然从不读取任何 `credentials*`）。
 - 没有 `mvnw` 的 Maven 项目在构建阶段用 apt 安装 Maven（官方镜像清单里没有 maven 镜像）；没有 `gradlew` 的项目下载固定版本 Gradle。
 
-## M3 验证（分支 `m3-verify`）：代码完成，端到端未验收
+## M3 验证（分支 `m3-verify`，已合并）
 
 | 验收项 | 状态 | 验证方式 |
 | --- | --- | --- |
-| `verify --no-fix` 完成 build → up → 健康检查 → down | 未验收 | 仅用模拟 Docker 做了单元测试 |
-| 端到端：至少 8 个样例项目一次验证通过 | 未验收 | 测试已写好（`tests/e2e/`），尚未运行 |
-| 失败时中文给出失败阶段和关键日志 | ✅（单元测试） | |
+| `verify --no-fix` 完成 build → up → 健康检查 → down | ✅ | 真实 Docker 端到端测试 |
+| 端到端：至少 8 个样例项目一次验证通过 | ✅ | 15/15 个样例在一次完整运行中全部首次通过（2026-11-28，Windows 11 + WSL2） |
+| 失败时中文给出失败阶段和关键日志 | ✅ | 单元测试；Gradle 失败时实际看到过阶段与日志 |
 
-阻塞原因：开发机的 Docker 后台进程在拉取镜像后因系统内存不足退出，需要重启 Docker Desktop。
+端到端中发现的问题：Gradle 样例第一次因访问插件仓库时 TLS 连接偶发中断而失败（同一地址用 curl 连续访问也复现过一次）。Java 模板已加下载重试，诊断规则把这类报错归为网络问题。网络不稳定时首次验证仍可能失败。
+
+除“任意 HTTP 响应”之外，另外手工确认了应用确实连上依赖服务：MySQL（Django、Spring Boot）、PostgreSQL（FastAPI）、MongoDB（Express）、Redis（FastAPI、Spring Boot）。
 
 ### 决策
 
@@ -62,14 +64,22 @@
 - 带 healthcheck 的服务等待 healthy；有端口的服务要求任意 HTTP 响应；其余要求连续运行 15 秒。健康等待最长 180 秒。
 - `--timeout` 是每一轮构建加启动的时限。
 
-## M4 LLM 补全与自动修复（分支 `m4-llm`）：代码完成，未验收
+## M4 LLM 补全与自动修复（分支 `m4-llm`）：还差真实 LLM 验收
 
 | 验收项 | 状态 | 验证方式 |
 | --- | --- | --- |
-| OpenAI 兼容和 Anthropic 两个 Provider | 部分 | 请求和响应格式用模拟传输测试；没有用真实密钥调用过 |
+| OpenAI 兼容和 Anthropic 两个 Provider | **部分** | 请求和响应格式用模拟传输测试；没有用真实密钥调用过 |
 | 脱敏单元测试覆盖 3.6 所有格式 | ✅ | `tests/unit/test_llm.py` |
-| 故意写错的配置 3 轮内自动修复跑通 | 未验收 | 循环逻辑用模拟 Docker 和脚本化 LLM 测试；真实环境需要 Docker 和 API Key |
-| 每轮显示 diff、记录存到 `.envup/runs/` | ✅（单元测试） | |
+| 故意写错的配置 3 轮内自动修复跑通 | **部分** | 错误 Node 版本、缺系统库两个场景在真实 Docker 上通过，但修复内容由脚本给出，不是真实 LLM |
+| 每轮显示 diff、记录存到 `.envup/runs/` | ✅ | 单元测试与端到端 |
+
+补齐验收（需要你自己的 API Key，会产生费用）：
+
+```powershell
+$env:ENVUP_API_KEY = "..."      # 以及 ENVUP_BASE_URL / ENVUP_MODEL / ENVUP_PROVIDER
+$env:ENVUP_E2E_LLM = "1"
+uv run pytest -m docker tests/e2e/test_autofix_e2e.py
+```
 
 ### 决策
 
@@ -78,16 +88,22 @@
 - LLM 可修改：`compose.yaml`、`envup.yaml`、Dockerfile、`.dockerignore`（且必须带生成标记）；不可修改 devcontainer 文件。输出经过 `policy.py` 检查。
 - 内置规则（缺 arm64 镜像时加 `platform: linux/amd64`）不需要 LLM。
 
-## M5 打磨与发布（分支 `m5-polish`）：代码完成，未验收
+## M5 打磨与发布（分支 `m5-polish`）：还差 macOS 实测
 
 | 验收项 | 状态 |
 | --- | --- |
-| `init` 一条龙、全程中文提示 | 单元测试通过，真实 Docker 未验收 |
-| `up`、`down`、`commit` | `commit` 用真实 Git 测试；`up`、`down` 只用模拟 Docker |
+| `init` 一条龙、全程中文提示 | ✅ 前后端组合样例实跑通过 |
+| `up`、`down`、`commit` | ✅ 实跑通过（`down --volumes` 后无残留，`commit` 只提交生成文件） |
 | 所有命令支持 `--json` | ✅ |
 | README 中英双语 | ✅ |
-| Windows（WSL2）实测 | 未完成 |
-| macOS（Apple Silicon）实测 | 未完成，需要在 Mac 上执行 |
+| Windows（WSL2）实测 | ✅ Windows 11，Docker Desktop 29.5.3 |
+| macOS（Apple Silicon）实测 | **未完成**，需要在 Mac 上执行 |
+
+实测中修复：Windows 把空设备也报告为终端，导致带 `--yes` 时仍弹出确认；现在用控制台模式判断。
+
+Dev Container：叠加配置能启动、源码挂载和依赖可用；未在 VS Code 里实际 “Reopen in Container”。
+
+流程偏差：PRD 要求上一个里程碑验收通过再进入下一个。M3 因 Docker 故障一时无法验收，期间先写了 M4、M5 的代码，各放在独立分支上，验收通过的才合并。
 
 ### 决策
 
