@@ -20,9 +20,14 @@ from envup.doctor import run_checks
 from envup.errors import EXIT_DOCKER, EXIT_ERROR, EXIT_OK, EXIT_VERIFY, EnvUpError
 from envup.generator import GenerationResult, generate
 from envup.i18n import SUPPORTED, set_lang, t
+from envup.llm.assist import Assistant
+from envup.llm.client import LLMClient
+from envup.llm.config import load_config
+from envup.llm.provider import create_provider
 from envup.report import print_checks, print_profile
 from envup.scanner import scan as scan_project
 from envup.verifier.fixer import print_result, verify_loop
+from envup.verifier.repair import AutoRepairer
 from envup.verifier.session import VerifySession
 from envup.workspace import add_ignore_entry
 
@@ -75,6 +80,40 @@ def _report(out: Output, error: EnvUpError) -> int:
     if out.json_mode:
         out.emit_json({"ok": False, "error": error.as_dict(), "exit_code": error.exit_code})
     return error.exit_code or EXIT_ERROR
+
+
+def build_assistant(out: Output, no_llm: bool) -> Assistant | None:
+    """The LLM helper, or ``None`` when disabled or not configured."""
+    if no_llm:
+        return None
+    config = load_config()
+    if config is None:
+        return None
+    return Assistant(LLMClient(create_provider(config)), out)
+
+
+def build_repairer(assistant: Assistant | None) -> AutoRepairer:
+    if assistant is None:
+        return AutoRepairer()
+    return AutoRepairer(assistant.client, announce=assistant.announce)
+
+
+def print_usage(out: Output, assistant: Assistant | None) -> dict:
+    usage = assistant.client.usage() if assistant else {"requests": 0, "input_tokens": 0, "output_tokens": 0}
+    if usage["requests"]:
+        note = t("llm.usage_estimated") if usage.get("estimated") else ""
+        out.info(
+            t(
+                "llm.usage",
+                requests=usage["requests"],
+                input=usage["input_tokens"],
+                output=usage["output_tokens"],
+                note=note,
+            )
+        )
+    else:
+        out.info(t("llm.usage_none"))
+    return usage
 
 
 def confirm_overwrite(out: Output) -> Callable[[str], bool] | None:
@@ -183,12 +222,15 @@ def build_app() -> typer.Typer:
     ) -> None:
         def body(out: Output) -> int:
             root = path.resolve()
+            assistant = build_assistant(out, no_llm)
             result = generate(
                 root,
                 target=target,
                 force=force,
                 rescan=rescan,
                 confirm=confirm_overwrite(out),
+                completer=assistant.complete_profile if assistant else None,
+                fallback=assistant.dockerfile_fallback(root) if assistant else None,
             )
             print_generation(out, result)
             ignored = check_env_ignored(out, root, result.env_ignored)
@@ -223,10 +265,13 @@ def build_app() -> typer.Typer:
         def body(out: Output) -> int:
             root = path.resolve()
             session = VerifySession(root, out, timeout=timeout, keep=keep)
-            result = verify_loop(session, max_retries=max_retries)
+            assistant = build_assistant(out, no_fix)
+            repairer = None if no_fix else build_repairer(assistant)
+            result = verify_loop(session, repairer=repairer, max_retries=max_retries)
             print_result(out, result, root)
+            usage = print_usage(out, assistant)
             if out.json_mode:
-                out.emit_json(result.as_dict(root))
+                out.emit_json({**result.as_dict(root), "llm_usage": usage})
             return EXIT_OK if result.ok else EXIT_VERIFY
 
         execute(ctx, Options(verbose, lang, json_output), body)
