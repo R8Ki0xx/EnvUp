@@ -1,0 +1,44 @@
+{{ header }}
+# 这些文件不会发送给 Docker 构建，更不会进入镜像
+# 版本库与 envup 运行记录
+.git
+.envup
+# 本机安装的依赖和构建产物（容器里会重新生成）
+**/node_modules
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/target
+{% if language == "node" %}
+**/.next
+{% if has_build %}
+dist
+build
+{% endif %}
+{% endif %}
+{% if language == "java" %}
+**/.gradle
+build
+{% endif %}
+# 密钥和本机配置：运行时通过 compose 的 env_file 注入
+**/.env
+**/.env.*
+!**/.env.example
+**/*.env
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/id_rsa*
+**/id_ed25519*
+**/credentials
+**/credentials*.json
+**/credentials.y*ml
+**/credentials.xml
+**/credentials.csv
+**/credentials.ini
+{% if exclude_npmrc %}
+# .npmrc 里含有访问令牌
+**/.npmrc
+{% endif %}

@@ -1,0 +1,93 @@
+{{ header }}
+# 服务 {{ name }}（Python {{ spec.runtime }}，{% block framework_name %}普通脚本{% endblock %}）
+# 多阶段构建：base 运行环境 → deps 安装依赖 → dev 开发 / runtime 运行
+
+# 官方 Python 精简镜像，固定版本；同时支持 amd64 和 arm64
+FROM python:{{ spec.runtime }}-slim-bookworm AS base
+# 不生成 .pyc、日志立即输出、依赖装进独立虚拟环境
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+{% block env %}
+{% endblock %}
+{% if runtime_packages %}
+# 运行时需要的系统库
+RUN apt-get update && apt-get install -y --no-install-recommends {{ runtime_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
+{% endif %}
+# 创建非 root 用户
+RUN useradd --create-home --uid 1000 app
+WORKDIR /app
+RUN chown app:app /app
+
+FROM base AS deps
+{% if build_packages %}
+# 编译依赖包需要的工具，只存在于构建阶段
+RUN apt-get update && apt-get install -y --no-install-recommends {{ build_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
+{% endif %}
+RUN python -m venv /opt/venv
+{% if facts.pm == "uv" %}
+RUN pip install uv==0.9.15
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+# 先只复制依赖清单，利用构建缓存
+COPY pyproject.toml {% if facts.has_uv_lock %}uv.lock {% endif %}./
+RUN uv sync {% if facts.has_uv_lock %}--frozen {% endif %}--no-install-project
+{% elif facts.pm == "poetry" %}
+# Poetry 装在单独的虚拟环境里，项目依赖装进 /opt/venv
+RUN python -m venv /opt/poetry && /opt/poetry/bin/pip install poetry==2.1.3
+COPY pyproject.toml {% if facts.has_poetry_lock %}poetry.lock {% endif %}./
+RUN /opt/poetry/bin/poetry install --no-root --no-interaction
+{% elif facts.pm == "pipenv" %}
+RUN python -m venv /opt/pipenv && /opt/pipenv/bin/pip install pipenv
+COPY Pipfile {% if facts.has_pipfile_lock %}Pipfile.lock {% endif %}./
+# 把 Pipfile 导出成 requirements 后安装
+RUN {% if not facts.has_pipfile_lock %}/opt/pipenv/bin/pipenv lock && {% endif %}/opt/pipenv/bin/pipenv requirements > /tmp/requirements.txt && pip install -r /tmp/requirements.txt
+{% elif facts.requirement_files %}
+# 先只复制依赖清单：只改源码时可以复用这一层缓存
+{% if facts.needs_source %}
+COPY . .
+{% else %}
+{% for file in facts.requirement_files %}
+COPY {{ [file, "./" ~ file] | tojson_plain }}
+{% endfor %}
+{% endif %}
+RUN pip install -r requirements.txt
+{% elif facts.has_project_dependencies %}
+COPY pyproject.toml ./
+{% if old_python %}
+RUN pip install tomli
+{% endif %}
+# 只安装 pyproject.toml 里声明的依赖，不打包项目本身
+RUN python -c "import pathlib, {{ "tomli as tomllib" if old_python else "tomllib" }}; print(chr(10).join(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['dependencies']))" > /tmp/requirements.txt && pip install -r /tmp/requirements.txt
+{% else %}
+# 项目没有声明第三方依赖
+{% endif %}
+{% if facts.extra_pip_packages %}
+# 启动命令需要、但依赖清单里没写的工具
+RUN pip install {{ facts.extra_pip_packages | join(" ") }}
+{% endif %}
+{% if spec.build %}
+COPY . .
+RUN {{ spec.build }}
+{% endif %}
+
+FROM deps AS dev
+# 开发阶段：保留编译工具，方便继续装依赖
+COPY --chown=app:app . .
+USER app
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+CMD {{ command }}
+
+FROM base AS runtime
+# 只带装好的依赖和源码
+COPY --from=deps /opt/venv /opt/venv
+COPY --chown=app:app . .
+USER app
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+CMD {{ command }}

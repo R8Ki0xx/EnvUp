@@ -1,0 +1,69 @@
+{{ header }}
+# 服务 {{ name }}（Node.js {{ spec.runtime }}，{% block framework_name %}通用项目{% endblock %}）
+# 多阶段构建：base 准备工具 → deps 安装依赖 → dev 开发 / build 构建 → runtime 运行
+
+# 官方 Node.js 镜像，固定大版本；同时支持 amd64 和 arm64
+FROM node:{{ spec.runtime }}-bookworm-slim AS base
+{% block env %}
+{% endblock %}
+{% if system_packages %}
+# 安装额外的系统库
+RUN apt-get update && apt-get install -y --no-install-recommends {{ system_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
+{% endif %}
+{% if facts.pm == "pnpm" %}
+# 安装与锁文件匹配的 pnpm
+RUN npm install -g pnpm@{{ facts.pm_version }}
+{% elif facts.pm == "yarn" and facts.yarn_berry %}
+# 新版 Yarn 由 corepack 提供，缓存放在 /app 里以便带到运行阶段
+ENV COREPACK_HOME=/app/.corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+{% if spec.runtime.split(".")[0] | int >= 25 %}
+RUN npm install -g corepack
+{% endif %}
+RUN corepack enable
+{% elif facts.pm == "yarn" and spec.runtime.split(".")[0] | int >= 25 %}
+RUN npm install -g yarn@1.22.22
+{% endif %}
+# 工作目录交给官方镜像自带的非 root 用户 node
+WORKDIR /app
+RUN chown node:node /app
+
+FROM base AS deps
+USER node
+{% if facts.copy_all_before_install %}
+# 项目在安装依赖时会执行脚本或引用本地包，需要先复制全部源码
+COPY --chown=node:node . .
+{% else %}
+# 先只复制依赖清单：只改源码时可以复用这一层缓存
+COPY --chown=node:node {{ facts.manifests | join(" ") }} ./
+{% if facts.has_prisma %}
+COPY --chown=node:node prisma* ./prisma/
+{% endif %}
+{% endif %}
+# 安装依赖（有锁文件时严格按锁文件安装）
+RUN {{ facts.install_command }}
+
+FROM deps AS dev
+# 开发阶段：带全部依赖，直接运行开发服务器
+COPY --chown=node:node . .
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+USER node
+CMD {{ command }}
+
+FROM deps AS build
+COPY --chown=node:node . .
+{% if spec.build %}
+# 构建生产产物
+RUN {{ spec.build }}
+{% endif %}
+
+FROM base AS runtime
+ENV NODE_ENV=production
+# 复制构建结果，仍以非 root 用户运行
+COPY --from=build --chown=node:node /app /app
+USER node
+{% for port in spec.ports %}
+EXPOSE {{ port }}
+{% endfor %}
+CMD {{ command }}

@@ -1,0 +1,68 @@
+{{ header }}
+# 由 envup.yaml 生成。启动：envup up（等同于 docker compose up）
+name: {{ project }}
+
+services:
+{% for service in services %}
+  {{ service.name }}:
+    build:
+      context: {{ service.context | tojson_plain }}   # 构建上下文
+{% if service.dockerfile %}
+      dockerfile: {{ service.dockerfile }}
+{% endif %}
+      target: {{ service.stage }}   # 使用 Dockerfile 里的哪个阶段
+    init: true   # 让容器能正确响应停止信号
+{% if service.ports %}
+    ports:   # 宿主机端口:容器端口
+{% for port in service.ports %}
+      - "{{ port.host }}:{{ port.container }}"
+{% endfor %}
+{% endif %}
+    env_file:   # 密钥在运行时从 .env 注入，不写进镜像；文件不存在也能启动
+{% for env_file in service.env_files %}
+      - path: {{ env_file | tojson_plain }}
+        required: false
+{% endfor %}
+{% if service.environment %}
+    environment:   # 指向本组容器的连接信息，优先级高于 .env
+{% for key, value in service.environment.items() %}
+      {{ key }}: {{ value | tojson_plain }}
+{% endfor %}
+{% endif %}
+{% if service.depends_on %}
+    depends_on:   # 等数据库通过健康检查后再启动
+{% for dependency in service.depends_on %}
+      {{ dependency }}:
+        condition: service_healthy
+{% endfor %}
+{% endif %}
+
+{% endfor %}
+{% for database in databases %}
+  {{ database.name }}:
+    image: {{ database.image }}   # 官方镜像，固定版本
+{% if database.platform %}
+    platform: {{ database.platform }}   # 该版本只有 amd64 镜像
+{% endif %}
+{% if database.environment %}
+    environment:   # 仅供本地开发的默认账号，可在 .env 里用同名变量覆盖
+{% for key, value in database.environment.items() %}
+      {{ key }}: {{ value | tojson_plain }}
+{% endfor %}
+{% endif %}
+    volumes:   # 数据保存在命名卷里，envup down --volumes 才会删除
+      - {{ database.volume }}:{{ database.data_path }}
+    healthcheck:   # 判断数据库是否可以接受连接
+      test: {{ database.healthcheck | tojson_plain }}
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+{% endfor %}
+{% if databases %}
+volumes:
+{% for database in databases %}
+  {{ database.volume }}:
+{% endfor %}
+{% endif %}

@@ -1,0 +1,6 @@
+{% extends "node/base.Dockerfile.j2" %}
+{% block framework_name %}Next.js，先 next build 再 next start{% endblock %}
+{% block env %}
+# 关闭 Next.js 的匿名遥测
+ENV NEXT_TELEMETRY_DISABLED=1
+{% endblock %}
