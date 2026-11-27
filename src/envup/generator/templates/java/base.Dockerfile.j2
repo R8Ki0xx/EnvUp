@@ -5,6 +5,12 @@
 # 官方 Eclipse Temurin JDK，固定大版本；同时支持 amd64 和 arm64
 FROM eclipse-temurin:{{ spec.runtime }}-jdk AS build
 WORKDIR /build
+# 网络偶尔中断时让构建工具自动重试下载
+{% if facts.maven %}
+ENV MAVEN_OPTS="-Dmaven.wagon.http.retryHandler.count=5 -Daether.connector.http.retryHandler.count=5"
+{% else %}
+ENV GRADLE_OPTS="-Dorg.gradle.internal.repository.max.attempts=8 -Dorg.gradle.internal.repository.initial.backoff=1000"
+{% endif %}
 {% if system_packages %}
 RUN apt-get update && apt-get install -y --no-install-recommends {{ system_packages | join(" ") }} && rm -rf /var/lib/apt/lists/*
 {% endif %}
@@ -15,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends maven && rm -rf
 {% else %}
 # 项目没有 gradlew，下载固定版本的 Gradle
 RUN apt-get update && apt-get install -y --no-install-recommends curl unzip && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-{{ facts.gradle_version }}-bin.zip \
+    && curl -fsSL --retry 5 --retry-all-errors -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-{{ facts.gradle_version }}-bin.zip \
     && unzip -q /tmp/gradle.zip -d /opt && rm /tmp/gradle.zip \
     && ln -s /opt/gradle-{{ facts.gradle_version }}/bin/gradle /usr/local/bin/gradle
 {% endif %}

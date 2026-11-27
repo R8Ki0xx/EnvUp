@@ -17,11 +17,13 @@ import typer
 from envup import __version__
 from envup.console import Output, force_utf8
 from envup.doctor import run_checks
-from envup.errors import EXIT_DOCKER, EXIT_ERROR, EXIT_OK, EnvUpError
+from envup.errors import EXIT_DOCKER, EXIT_ERROR, EXIT_OK, EXIT_VERIFY, EnvUpError
 from envup.generator import GenerationResult, generate
 from envup.i18n import SUPPORTED, set_lang, t
 from envup.report import print_checks, print_profile
 from envup.scanner import scan as scan_project
+from envup.verifier.fixer import print_result, verify_loop
+from envup.verifier.session import VerifySession
 from envup.workspace import add_ignore_entry
 
 
@@ -201,6 +203,31 @@ def build_app() -> typer.Typer:
                     }
                 )
             return EXIT_OK
+
+        execute(ctx, Options(verbose, lang, json_output), body)
+
+    @app.command("verify", help=t("cli.help.verify"))
+    def verify_command(
+        ctx: typer.Context,
+        path: ProjectPath = Path("."),
+        max_retries: Annotated[
+            int, typer.Option("--max-retries", min=0, help=t("cli.help.max_retries"))
+        ] = 3,
+        no_fix: Annotated[bool, typer.Option("--no-fix", help=t("cli.help.no_fix"))] = False,
+        timeout: Annotated[int, typer.Option("--timeout", min=1, help=t("cli.help.timeout"))] = 600,
+        keep: Annotated[bool, typer.Option("--keep", help=t("cli.help.keep"))] = False,
+        verbose: Verbose = False,
+        lang: Lang = None,
+        json_output: Json = False,
+    ) -> None:
+        def body(out: Output) -> int:
+            root = path.resolve()
+            session = VerifySession(root, out, timeout=timeout, keep=keep)
+            result = verify_loop(session, max_retries=max_retries)
+            print_result(out, result, root)
+            if out.json_mode:
+                out.emit_json(result.as_dict(root))
+            return EXIT_OK if result.ok else EXIT_VERIFY
 
         execute(ctx, Options(verbose, lang, json_output), body)
 
