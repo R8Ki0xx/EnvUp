@@ -1,0 +1,52 @@
+{
+  "services": [
+    {
+      "name": "node-worker",
+      "path": ".",
+      "language": "node",
+      "runtime_version": {
+        "value": "22",
+        "confidence": 0.95,
+        "evidence": ".node-version:1"
+      },
+      "framework": "generic",
+      "package_manager": "npm",
+      "build_command": null,
+      "start_command": "npm start",
+      "stage": "runtime",
+      "ports": [],
+      "env_vars": [
+        "WORKER_NAME"
+      ],
+      "packages": [],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "package.json"
+        },
+        "framework": {
+          "confidence": 0.7,
+          "evidence": "package.json"
+        },
+        "package_manager": {
+          "confidence": 0.6,
+          "evidence": "package.json"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "package.json:5"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": "package.json"
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "worker.js:1"
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}

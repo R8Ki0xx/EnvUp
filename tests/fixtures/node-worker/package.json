@@ -1,0 +1,7 @@
+{
+  "name": "node-worker",
+  "private": true,
+  "scripts": {
+    "start": "node worker.js"
+  }
+}

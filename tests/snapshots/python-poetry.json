@@ -1,0 +1,54 @@
+{
+  "services": [
+    {
+      "name": "python-poetry",
+      "path": ".",
+      "language": "python",
+      "runtime_version": {
+        "value": "3.12",
+        "confidence": 0.8,
+        "evidence": "pyproject.toml:9"
+      },
+      "framework": "flask",
+      "package_manager": "poetry",
+      "build_command": null,
+      "start_command": "flask --app web:create_app run --host 0.0.0.0 --port 5000",
+      "stage": "runtime",
+      "ports": [
+        5000
+      ],
+      "env_vars": [],
+      "packages": [
+        "flask"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 0.95,
+          "evidence": "pyproject.toml"
+        },
+        "framework": {
+          "confidence": 0.9,
+          "evidence": "pyproject.toml:10"
+        },
+        "package_manager": {
+          "confidence": 0.85,
+          "evidence": "pyproject.toml"
+        },
+        "start_command": {
+          "confidence": 0.9,
+          "evidence": "web.py:4"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.8,
+          "evidence": ""
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}

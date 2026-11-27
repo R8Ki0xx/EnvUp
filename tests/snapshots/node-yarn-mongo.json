@@ -1,0 +1,67 @@
+{
+  "services": [
+    {
+      "name": "node-yarn-mongo",
+      "path": ".",
+      "language": "node",
+      "runtime_version": {
+        "value": "22",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "express",
+      "package_manager": "yarn",
+      "build_command": null,
+      "start_command": "yarn start",
+      "stage": "runtime",
+      "ports": [
+        3000
+      ],
+      "env_vars": [
+        "MONGODB_URI"
+      ],
+      "packages": [
+        "express@^4.21.0",
+        "mongoose@^8.8.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "package.json"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "package.json:9"
+        },
+        "package_manager": {
+          "confidence": 0.95,
+          "evidence": "package.json:4"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "package.json:6"
+        },
+        "ports": {
+          "confidence": 0.9,
+          "evidence": "src/index.js:7"
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "src/index.js:5"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "type": "mongodb",
+      "version": "7",
+      "confidence": 0.7,
+      "evidence": "package.json:10",
+      "used_by": [
+        "node-yarn-mongo"
+      ]
+    }
+  ],
+  "warnings": []
+}

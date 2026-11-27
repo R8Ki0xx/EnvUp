@@ -1,0 +1,72 @@
+{
+  "services": [
+    {
+      "name": "python-django",
+      "path": ".",
+      "language": "python",
+      "runtime_version": {
+        "value": "3.12",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "django",
+      "package_manager": "pip",
+      "build_command": null,
+      "start_command": "python manage.py runserver 0.0.0.0:8000",
+      "stage": "runtime",
+      "ports": [
+        8000
+      ],
+      "env_vars": [
+        "DB_HOST",
+        "DB_NAME",
+        "DB_PASSWORD",
+        "DB_PORT",
+        "DB_USER",
+        "DJANGO_SECRET_KEY"
+      ],
+      "packages": [
+        "Django>=5.1,<5.3",
+        "mysqlclient>=2.2"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 0.95,
+          "evidence": "requirements.txt"
+        },
+        "framework": {
+          "confidence": 0.97,
+          "evidence": "requirements.txt:1"
+        },
+        "package_manager": {
+          "confidence": 0.9,
+          "evidence": "requirements.txt"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "manage.py"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "mysite/settings.py:5"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "type": "mysql",
+      "version": "8.0",
+      "confidence": 0.95,
+      "evidence": "mysite/settings.py:13",
+      "used_by": [
+        "python-django"
+      ]
+    }
+  ],
+  "warnings": []
+}

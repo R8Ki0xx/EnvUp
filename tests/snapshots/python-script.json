@@ -1,0 +1,52 @@
+{
+  "services": [
+    {
+      "name": "python-script",
+      "path": ".",
+      "language": "python",
+      "runtime_version": {
+        "value": "3.12",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "script",
+      "package_manager": "pip",
+      "build_command": null,
+      "start_command": "python main.py",
+      "stage": "runtime",
+      "ports": [],
+      "env_vars": [
+        "INTERVAL"
+      ],
+      "packages": [],
+      "findings": {
+        "language": {
+          "confidence": 0.7,
+          "evidence": "main.py"
+        },
+        "framework": {
+          "confidence": 0.7,
+          "evidence": "main.py"
+        },
+        "package_manager": {
+          "confidence": 0.6,
+          "evidence": ""
+        },
+        "start_command": {
+          "confidence": 0.85,
+          "evidence": "main.py"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "main.py:6"
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}

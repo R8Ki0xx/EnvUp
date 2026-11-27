@@ -1,0 +1,116 @@
+{
+  "services": [
+    {
+      "name": "backend",
+      "path": "backend",
+      "language": "python",
+      "runtime_version": {
+        "value": "3.12",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "fastapi",
+      "package_manager": "pip",
+      "build_command": null,
+      "start_command": "uvicorn main:app --host 0.0.0.0 --port 8000",
+      "stage": "runtime",
+      "ports": [
+        8000
+      ],
+      "env_vars": [
+        "REDIS_URL"
+      ],
+      "packages": [
+        "fastapi>=0.115",
+        "uvicorn>=0.30",
+        "redis>=5.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 0.95,
+          "evidence": "backend/requirements.txt"
+        },
+        "framework": {
+          "confidence": 0.9,
+          "evidence": "backend/requirements.txt:1"
+        },
+        "package_manager": {
+          "confidence": 0.9,
+          "evidence": "backend/requirements.txt"
+        },
+        "start_command": {
+          "confidence": 0.9,
+          "evidence": "backend/main.py:6"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "backend/main.py:7"
+        }
+      }
+    },
+    {
+      "name": "frontend",
+      "path": "frontend",
+      "language": "node",
+      "runtime_version": {
+        "value": "20",
+        "confidence": 0.95,
+        "evidence": "frontend/.nvmrc:1"
+      },
+      "framework": "vite",
+      "package_manager": "npm",
+      "build_command": null,
+      "start_command": "npm run dev -- --host 0.0.0.0",
+      "stage": "dev",
+      "ports": [
+        5173
+      ],
+      "env_vars": [],
+      "packages": [
+        "vite@^6.0.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "frontend/package.json"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "frontend/package.json:10"
+        },
+        "package_manager": {
+          "confidence": 0.6,
+          "evidence": "frontend/package.json"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "frontend/package.json:6"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": "frontend/package.json"
+        },
+        "env_vars": {
+          "confidence": 0.8,
+          "evidence": ""
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "type": "redis",
+      "version": "7",
+      "confidence": 0.7,
+      "evidence": "backend/requirements.txt:3",
+      "used_by": [
+        "backend"
+      ]
+    }
+  ],
+  "warnings": []
+}

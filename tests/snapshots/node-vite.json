@@ -1,0 +1,56 @@
+{
+  "services": [
+    {
+      "name": "node-vite",
+      "path": ".",
+      "language": "node",
+      "runtime_version": {
+        "value": "22",
+        "confidence": 0.85,
+        "evidence": "package.json:11"
+      },
+      "framework": "vite",
+      "package_manager": "pnpm",
+      "build_command": null,
+      "start_command": "pnpm dev --host 0.0.0.0",
+      "stage": "dev",
+      "ports": [
+        5173
+      ],
+      "env_vars": [
+        "VITE_TITLE"
+      ],
+      "packages": [
+        "vite@^6.0.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "package.json"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "package.json:14"
+        },
+        "package_manager": {
+          "confidence": 0.95,
+          "evidence": "pnpm-lock.yaml"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "package.json:6"
+        },
+        "ports": {
+          "confidence": 0.9,
+          "evidence": "vite.config.js:5"
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "main.js:1"
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}

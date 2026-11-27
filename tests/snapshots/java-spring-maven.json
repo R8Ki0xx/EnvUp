@@ -1,0 +1,80 @@
+{
+  "services": [
+    {
+      "name": "java-spring-maven",
+      "path": ".",
+      "language": "java",
+      "runtime_version": {
+        "value": "17",
+        "confidence": 0.95,
+        "evidence": "pom.xml:13"
+      },
+      "framework": "spring-boot",
+      "package_manager": "maven",
+      "build_command": "mvn -B package -DskipTests",
+      "start_command": "java -jar target/app.jar",
+      "stage": "runtime",
+      "ports": [
+        8081
+      ],
+      "env_vars": [
+        "DB_PASSWORD",
+        "DB_USERNAME",
+        "REDIS_HOST"
+      ],
+      "packages": [
+        "spring-boot-starter-web",
+        "spring-boot-starter-jdbc",
+        "spring-boot-starter-data-redis",
+        "mysql-connector-j"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "pom.xml"
+        },
+        "package_manager": {
+          "confidence": 1.0,
+          "evidence": "pom.xml"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "pom.xml:5"
+        },
+        "start_command": {
+          "confidence": 0.9,
+          "evidence": "src/main/java/com/example/demo/DemoApplication.java:6"
+        },
+        "ports": {
+          "confidence": 0.95,
+          "evidence": "src/main/resources/application.yml:2"
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "src/main/resources/application.yml:6"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "type": "mysql",
+      "version": "8.0",
+      "confidence": 0.95,
+      "evidence": "src/main/resources/application.yml:5",
+      "used_by": [
+        "java-spring-maven"
+      ]
+    },
+    {
+      "type": "redis",
+      "version": "7",
+      "confidence": 0.95,
+      "evidence": "src/main/resources/application.yml:9",
+      "used_by": [
+        "java-spring-maven"
+      ]
+    }
+  ],
+  "warnings": []
+}
