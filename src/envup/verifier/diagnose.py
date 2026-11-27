@@ -30,7 +30,9 @@ RULES: tuple[tuple[str, str], ...] = (
     (
         "network",
         r"ETIMEDOUT|ECONNRESET|EAI_AGAIN|Temporary failure (in name resolution|resolving)|"
-        r"Could not transfer artifact|Read timed out|Network is unreachable",
+        r"Could not transfer artifact|Read timed out|Network is unreachable|"
+        r"could not resolve plugin artifact|Could not (GET|HEAD) |terminated the handshake|"
+        r"SSLException|SSL_ERROR|unexpected eof while reading",
     ),
     (
         "database",
