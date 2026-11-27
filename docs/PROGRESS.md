@@ -77,7 +77,7 @@
 
 ```powershell
 $env:ENVUP_API_KEY = "..."      # 以及 ENVUP_BASE_URL / ENVUP_MODEL / ENVUP_PROVIDER
-$env:ENVUP_E2E_LLM = "1"
+$env:ENVUP_E2E_LLM = "1"        # 测试里视为同意命令改动
 uv run pytest -m docker tests/e2e/test_autofix_e2e.py
 ```
 
@@ -126,7 +126,15 @@ Dev Container：叠加配置能启动、源码挂载和依赖可用；未在 VS 
 遗留风险（需要产品决定，见 README）：
 
 - 应用把非常见格式的密钥打印到日志时，脱敏可能漏掉，日志会发给 LLM。
-- LLM 改过的启动命令会在带 `.env` 变量的容器里执行。可选加固：修改 `CMD` / `RUN` / `command` 时要求用户确认（会改变 PRD 描述的全自动体验）。
+- 用户同意应用的命令仍会在带 `.env` 变量的容器里执行。
+
+### 命令改动需要确认（2026-11-28，经用户同意）
+
+PRD 3.4 描述的是显示 diff 后直接应用。现在涉及执行内容的修改要先确认，默认否：Dockerfile 的 `RUN`、`CMD`、`ENTRYPOINT`、`HEALTHCHECK`、`SHELL`；compose 的 `command`、`entrypoint`、`healthcheck`、`build.args`；`envup.yaml` 的 `start`、`build`、`system_packages`；以及能加载代码的环境变量。
+
+- 无法交互时按“拒绝”处理（比“仅终端里询问”更严格的选择），`--allow-command-changes` 可显式放行。
+- 补缺失系统库这类常见修复也需要确认一次。
+- 只改镜像版本、端口、普通环境变量的修复仍然全自动。
 
 ## V2
 
