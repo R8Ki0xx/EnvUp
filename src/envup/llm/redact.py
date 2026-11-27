@@ -15,11 +15,16 @@ _ASSIGNMENT = re.compile(
     r"(?P<value>\"[^\"\r\n]*\"|'[^'\r\n]*'|\$\{[^}\r\n]*\}|[^\s,;&\"'}\]]+)",
     re.IGNORECASE,
 )
+# ``https://<token>@host``: a long user part without a password is usually a token.
+_URL_TOKEN = re.compile(r"(?P<prefix>\bhttps?://)[A-Za-z0-9_\-]{16,}(?=@)")
 _AUTH_HEADER = re.compile(r"(?P<key>\b(?:Bearer|Basic)\s+)(?P<value>[A-Za-z0-9+/._\-=]{8,})")
 
 
 def _mask_assignment(match: re.Match[str]) -> str:
     value = match.group("value")
+    # ``${NAME:-default}`` is a reference with a default, not an assignment.
+    if match.string[: match.start()].endswith("${"):
+        return match.group(0)
     if is_placeholder(value) or value.strip("\"'") in ("true", "false", "null", "None"):
         return match.group(0)
     quote = value[0] if value[0] in "\"'" else ""
@@ -38,6 +43,7 @@ def redact(text: str) -> str:
         return match.group("prefix") + MASK
 
     text = URL_PASSWORD.sub(mask_url, text)
+    text = _URL_TOKEN.sub(lambda m: m.group("prefix") + MASK, text)
     text = _AUTH_HEADER.sub(lambda m: m.group("key") + MASK, text)
     return _ASSIGNMENT.sub(_mask_assignment, text)
 
