@@ -16,7 +16,7 @@ class EnvUpError(Exception):
     Messages come from ``errors.<code>.what|why|next`` in the catalogue.
     """
 
-    def __init__(self, code: str, *, exit_code: int = EXIT_ERROR, **params: object):
+    def __init__(self, code: str, /, *, exit_code: int = EXIT_ERROR, **params: object):
         super().__init__(code)
         self.code = code
         self.exit_code = exit_code

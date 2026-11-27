@@ -50,6 +50,7 @@
   "generate.skipped_note": "保留了原有文件，生成的 compose.yaml 可能与它们不匹配。",
   "generate.backup": "被覆盖的原文件已备份到 {path}",
   "generate.done": "生成完成。下一步：envup verify",
+  "generate.env_in_image": "{path} 没有排除 .env，构建时密钥可能进入镜像。请添加两行：**/.env 和 **/.env.*",
   "generate.env_not_ignored": ".env 没有被 .gitignore 忽略，密钥有被提交的风险。",
   "generate.env_add_confirm": "是否现在把 .env 加入 .gitignore？",
   "generate.env_added": "已把 .env 加入 .gitignore。",

@@ -31,7 +31,17 @@ def _mask_assignment(match: re.Match[str]) -> str:
     return f"{match.group('key')}{quote}{MASK}{quote}"
 
 
+# Compose error messages about an env file may quote the offending line.
+_ENV_ERROR_WORDS = r"(?:line \d+|unexpected|failed to read|cannot contain|unterminated)"
+_ENV_FILE_ERROR = re.compile(
+    rf"^.*(?:\.env\b.*{_ENV_ERROR_WORDS}|{_ENV_ERROR_WORDS}.*\.env\b(?!\.)).*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+ENV_WITHHELD = "[envup] could not read an .env file; the message is withheld because it may quote it"
+
+
 def redact(text: str) -> str:
+    text = _ENV_FILE_ERROR.sub(ENV_WITHHELD, text)
     for _, pattern in SECRET_PATTERNS:
         text = pattern.sub(MASK, text)
 

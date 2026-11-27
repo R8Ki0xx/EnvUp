@@ -77,7 +77,8 @@ class SecretFinding:
 
 def is_env_example(name: str) -> bool:
     lower = name.lower()
-    return ".env" in lower and any(marker in lower for marker in _ENV_EXAMPLE_MARKERS)
+    # Whole dot separated words only: ".env.distributed" is not an example file.
+    return ".env" in lower and bool(set(lower.split(".")).intersection(_ENV_EXAMPLE_MARKERS))
 
 
 def is_secret_file(name: str) -> bool:
@@ -96,6 +97,12 @@ def is_secret_path(path: Path) -> bool:
         return is_secret_file(path.resolve().name)
     except OSError:
         return True
+
+
+def excludes_env_files(dockerignore: str) -> bool:
+    """Does this .dockerignore keep ``.env`` files out of the build context?"""
+    lines = {line.strip() for line in dockerignore.splitlines()}
+    return bool(lines.intersection({"**/.env", "**/.env*", "**/*.env"}))
 
 
 def is_placeholder(value: str) -> bool:
@@ -174,6 +181,20 @@ def check_environment(text: str) -> Iterator[tuple[int, str]]:
             yield number, "secret_in_environment"
 
 
+def check_env_example(text: str) -> Iterator[tuple[int, str]]:
+    """An example file may hold dummy values, not long random looking secrets."""
+    dummy = re.compile(r"your|example|change|dummy|replace|placeholder|xxxx", re.IGNORECASE)
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = re.match(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$", line)
+        if not match or not SECRET_NAME.search(match.group(1)):
+            continue
+        value = re.sub(r"\s+#.*$", "", match.group(2)).strip("'\"")
+        if is_placeholder(value) or "://" in value or dummy.search(value):
+            continue
+        if len(value) >= 16 and re.search(r"[A-Za-z]", value) and re.search(r"\d", value):
+            yield number, "secret_in_env_example"
+
+
 def check_artifacts(files: dict[str, str]) -> list[SecretFinding]:
     """Scan files envup is about to write; any finding means they must not be written."""
     findings: list[SecretFinding] = []
@@ -184,5 +205,7 @@ def check_artifacts(files: dict[str, str]) -> list[SecretFinding]:
             hits += check_dockerfile(content)
         if name.endswith((".yaml", ".yml")):
             hits += check_environment(content)
+        if is_env_example(name):
+            hits += check_env_example(content)
         findings += [SecretFinding(path, line, rule) for line, rule in dict.fromkeys(hits)]
     return findings

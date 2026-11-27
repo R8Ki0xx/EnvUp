@@ -134,7 +134,8 @@ class VerifySession:
 
     @staticmethod
     def _tail(text: str) -> str:
-        return "\n".join(text.splitlines()[-LOG_LINES:])
+        # Redacted here, so the failure object never carries secrets around.
+        return redact("\n".join(text.splitlines()[-LOG_LINES:]))
 
     # --- the run ------------------------------------------------------------
 
@@ -172,7 +173,7 @@ class VerifySession:
         try:
             compose = self.load_compose()
         except ValueError as error:
-            return Failure("config", "failed", str(error)), None
+            return Failure("config", "failed", redact(str(error))), None
         base = str(compose.get("name") or "envup")
         self.project = f"{base}{VERIFY_SUFFIX}"
         checked = self.docker.run(self._args("config", "--quiet"), cwd=self.root, timeout=60)

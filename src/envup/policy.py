@@ -50,13 +50,20 @@ def check_dockerfile_policy(content: str, required_stage: str = "runtime") -> li
     # stage name -> effective user (None while unknown/root by default)
     stages: dict[str, str | None] = {}
     current: str | None = None
-    logical = re.sub(r"\\[ \t]*\n", " ", content)
+    # Docker drops comments and blank lines before joining continued lines.
+    kept = [x for x in content.split("\n") if x.strip() and not x.lstrip().startswith("#")]
+    logical = re.sub(r"\\[ \t]*\n", " ", "\n".join(kept))
     for raw in logical.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         words = line.split()
         instruction = words[0].upper()
+        if instruction == "ONBUILD":
+            problems.append("ONBUILD is not allowed")
+        if instruction in ("RUN", "COPY", "ADD") and re.search(r"<<-?\s*[\"']?[A-Za-z_]", line):
+            # Heredoc bodies would be read as instructions by this checker.
+            problems.append("heredocs are not allowed")
         if instruction == "FROM":
             arguments = [w for w in words[1:] if not w.startswith("--")]
             if not arguments:

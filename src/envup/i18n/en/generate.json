@@ -50,6 +50,7 @@
   "generate.skipped_note": "Original files were kept; the generated compose.yaml may not match them.",
   "generate.backup": "Overwritten originals were backed up to {path}",
   "generate.done": "Done. Next: envup verify",
+  "generate.env_in_image": "{path} does not exclude .env, so secrets could end up in the image. Add the lines **/.env and **/.env.*",
   "generate.env_not_ignored": ".env is not ignored by Git, secrets could be committed.",
   "generate.env_add_confirm": "Add .env to .gitignore now?",
   "generate.env_added": "Added .env to .gitignore.",
