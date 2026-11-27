@@ -348,6 +348,7 @@ def test_info_and_require(monkeypatch):
         ("manifest unknown", "build", "failed", "bad_tag"),
         ("npm warn EBADENGINE", "build", "failed", "runtime_version"),
         ("error TS2304", "build", "failed", "source"),
+        ("(could not resolve plugin artifact 'a:b:1')", "build", "failed", "network"),
         ("Error: connect ECONNREFUSED 127.0.0.1", "health", "exited", "database"),
         ("", "build", "timeout", "timeout"),
         ("", "health", "no_response", "no_response"),
