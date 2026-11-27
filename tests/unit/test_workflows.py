@@ -119,6 +119,24 @@ def test_init_without_services(make_project):
     assert result.exit_code == 1 and "没有识别出" in result.output
 
 
+def test_yes_does_not_ask_about_gitignore(fixture_copy, monkeypatch):
+    root = fixture_copy("node-worker")
+    use_docker(monkeypatch, FakeDocker(states=[ContainerState("node-worker", "running")]))
+    monkeypatch.setattr("envup.console.stdin_is_terminal", lambda: True)
+    asked = []
+    monkeypatch.setattr(Output, "confirm", lambda self, q, **kw: asked.append(q) or True)
+    assert invoke("init", root, "--yes").exit_code == 0
+    assert asked == []
+
+
+def test_the_null_device_is_not_a_terminal():
+    code = "from envup.console import stdin_is_terminal as t; print(t())"
+    done = subprocess.run(
+        [sys.executable, "-c", code], stdin=subprocess.DEVNULL, capture_output=True, check=True
+    )
+    assert done.stdout.strip() == b"False"
+
+
 # --- up / down ----------------------------------------------------------------------
 
 

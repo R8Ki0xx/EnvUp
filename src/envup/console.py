@@ -21,6 +21,26 @@ def force_utf8() -> None:
             reconfigure(encoding="utf-8", errors="replace")
 
 
+def stdin_is_terminal() -> bool:
+    """Is there a person who can answer a question?"""
+    stream = sys.stdin
+    if stream is None or not stream.isatty():
+        return False
+    if sys.platform == "win32":
+        # Windows also reports the NUL device as a tty; only a console has a mode.
+        import ctypes
+        import msvcrt
+
+        try:
+            handle = msvcrt.get_osfhandle(stream.fileno())
+        except (OSError, ValueError):
+            return False
+        mode = ctypes.c_uint32()
+        kernel32 = ctypes.windll.kernel32
+        return bool(kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
+    return True
+
+
 class Output:
     def __init__(self, *, json_mode: bool = False, verbose: bool = False):
         self.json_mode = json_mode
@@ -67,7 +87,7 @@ class Output:
 
     @property
     def interactive(self) -> bool:
-        return not self.json_mode and sys.stdin is not None and sys.stdin.isatty()
+        return not self.json_mode and stdin_is_terminal()
 
     def confirm(self, question: str, *, default: bool = False) -> bool:
         """Ask a yes/no question. Without a terminal the answer is always no."""

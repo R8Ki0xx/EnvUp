@@ -120,12 +120,12 @@ def confirm_overwrite(out: Output) -> Callable[[str], bool] | None:
     return lambda path: out.confirm(t("generate.confirm_overwrite", path=path))
 
 
-def check_env_ignored(out: Output, root: Path, ignored: bool) -> bool:
+def check_env_ignored(out: Output, root: Path, ignored: bool, *, ask: bool = True) -> bool:
     """Warn when ``.env`` could be committed and offer to fix it."""
     if ignored:
         return True
     out.warn(t("generate.env_not_ignored"))
-    if out.confirm(t("generate.env_add_confirm"), default=True):
+    if ask and out.confirm(t("generate.env_add_confirm"), default=True):
         add_ignore_entry(root, ".env")
         out.success(t("generate.env_added"))
         return True
@@ -154,6 +154,8 @@ def run_generate(
     out: Output,
     root: Path,
     assistant: Assistant | None,
+    *,
+    ask: bool = True,
     **options,
 ) -> tuple[GenerationResult, bool]:
     result = generate(
@@ -164,7 +166,7 @@ def run_generate(
         **options,
     )
     print_generation(out, result)
-    ignored = check_env_ignored(out, root, result.env_ignored)
+    ignored = check_env_ignored(out, root, result.env_ignored, ask=ask)
     return result, ignored
 
 
@@ -280,7 +282,7 @@ def build_app() -> typer.Typer:
             options = {"target": target, "force": force}
             if profile is not None:
                 options["profile"] = profile
-            generated, ignored = run_generate(out, root, assistant, **options)
+            generated, ignored = run_generate(out, root, assistant, ask=not yes, **options)
             payload = {"generate": generation_payload(generated, ignored)}
 
             out.step(t("init.step.verify"))
