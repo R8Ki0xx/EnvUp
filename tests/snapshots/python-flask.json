@@ -1,0 +1,68 @@
+{
+  "services": [
+    {
+      "name": "python-flask",
+      "path": ".",
+      "language": "python",
+      "runtime_version": {
+        "value": "3.12",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "flask",
+      "package_manager": "pip",
+      "build_command": null,
+      "start_command": "flask --app app:app run --host 0.0.0.0 --port 5000",
+      "stage": "runtime",
+      "ports": [
+        5000
+      ],
+      "env_vars": [
+        "REDIS_HOST",
+        "REDIS_PORT"
+      ],
+      "packages": [
+        "flask>=3.0",
+        "redis>=5.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 0.95,
+          "evidence": "requirements.txt"
+        },
+        "framework": {
+          "confidence": 0.9,
+          "evidence": "requirements.txt:1"
+        },
+        "package_manager": {
+          "confidence": 0.9,
+          "evidence": "requirements.txt"
+        },
+        "start_command": {
+          "confidence": 0.9,
+          "evidence": "app.py:6"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "app.py:7"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "type": "redis",
+      "version": "7",
+      "confidence": 0.7,
+      "evidence": "requirements.txt:2",
+      "used_by": [
+        "python-flask"
+      ]
+    }
+  ],
+  "warnings": []
+}

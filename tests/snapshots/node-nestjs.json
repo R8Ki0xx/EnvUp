@@ -1,0 +1,61 @@
+{
+  "services": [
+    {
+      "name": "node-nestjs",
+      "path": ".",
+      "language": "node",
+      "runtime_version": {
+        "value": "22",
+        "confidence": 0.4,
+        "evidence": ""
+      },
+      "framework": "nestjs",
+      "package_manager": "npm",
+      "build_command": "npm run build",
+      "start_command": "npm run start:prod",
+      "stage": "runtime",
+      "ports": [
+        3000
+      ],
+      "env_vars": [],
+      "packages": [
+        "@nestjs/common@^10.4.0",
+        "@nestjs/core@^10.4.0",
+        "@nestjs/platform-express@^10.4.0",
+        "reflect-metadata@^0.2.2",
+        "rxjs@^7.8.1",
+        "@nestjs/cli@^10.4.0",
+        "@types/node@^22.0.0",
+        "typescript@~5.6.0"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "package.json"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "package.json:11"
+        },
+        "package_manager": {
+          "confidence": 0.6,
+          "evidence": "package.json"
+        },
+        "start_command": {
+          "confidence": 0.95,
+          "evidence": "package.json:7"
+        },
+        "ports": {
+          "confidence": 0.9,
+          "evidence": "src/main.ts:7"
+        },
+        "env_vars": {
+          "confidence": 0.9,
+          "evidence": "src/main.ts:7"
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}

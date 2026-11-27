@@ -1,0 +1,54 @@
+{
+  "services": [
+    {
+      "name": "java-spring-gradle",
+      "path": ".",
+      "language": "java",
+      "runtime_version": {
+        "value": "21",
+        "confidence": 0.95,
+        "evidence": "build.gradle:12"
+      },
+      "framework": "spring-boot",
+      "package_manager": "gradle",
+      "build_command": "gradle bootJar --no-daemon",
+      "start_command": "java -jar target/app.jar",
+      "stage": "runtime",
+      "ports": [
+        8080
+      ],
+      "env_vars": [],
+      "packages": [
+        "spring-boot-starter-web"
+      ],
+      "findings": {
+        "language": {
+          "confidence": 1.0,
+          "evidence": "build.gradle"
+        },
+        "package_manager": {
+          "confidence": 1.0,
+          "evidence": "build.gradle"
+        },
+        "framework": {
+          "confidence": 0.95,
+          "evidence": "build.gradle:3"
+        },
+        "start_command": {
+          "confidence": 0.9,
+          "evidence": "src/main/java/com/example/demo/DemoApplication.java:6"
+        },
+        "ports": {
+          "confidence": 0.7,
+          "evidence": ""
+        },
+        "env_vars": {
+          "confidence": 0.8,
+          "evidence": ""
+        }
+      }
+    }
+  ],
+  "dependencies": [],
+  "warnings": []
+}
