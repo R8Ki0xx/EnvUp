@@ -18,9 +18,11 @@ from envup import __version__
 from envup.console import Output, force_utf8
 from envup.doctor import run_checks
 from envup.errors import EXIT_DOCKER, EXIT_ERROR, EXIT_OK, EnvUpError
+from envup.generator import GenerationResult, generate
 from envup.i18n import SUPPORTED, set_lang, t
 from envup.report import print_checks, print_profile
 from envup.scanner import scan as scan_project
+from envup.workspace import add_ignore_entry
 
 
 @dataclass
@@ -71,6 +73,40 @@ def _report(out: Output, error: EnvUpError) -> int:
     if out.json_mode:
         out.emit_json({"ok": False, "error": error.as_dict(), "exit_code": error.exit_code})
     return error.exit_code or EXIT_ERROR
+
+
+def confirm_overwrite(out: Output) -> Callable[[str], bool] | None:
+    if not out.interactive:
+        return None
+    return lambda path: out.confirm(t("generate.confirm_overwrite", path=path))
+
+
+def check_env_ignored(out: Output, root: Path, ignored: bool) -> bool:
+    """Warn when ``.env`` could be committed and offer to fix it."""
+    if ignored:
+        return True
+    out.warn(t("generate.env_not_ignored"))
+    if out.confirm(t("generate.env_add_confirm"), default=True):
+        add_ignore_entry(root, ".env")
+        out.success(t("generate.env_added"))
+        return True
+    out.text(t("generate.env_add_hint"), "cyan")
+    return False
+
+
+def print_generation(out: Output, result: GenerationResult) -> None:
+    if result.from_existing_spec:
+        out.info(t("generate.from_spec"))
+    for path in result.files.written:
+        out.success(t("generate.written", path=path))
+    if result.files.unchanged:
+        out.info(t("generate.unchanged", count=len(result.files.unchanged)))
+    for path in result.files.skipped:
+        out.warn(t("generate.skipped", path=path))
+    if result.files.skipped:
+        out.warn(t("generate.skipped_note"))
+    if result.files.backups:
+        out.info(t("generate.backup", path=result.files.backup_dir))
 
 
 def build_app() -> typer.Typer:
@@ -127,6 +163,43 @@ def build_app() -> typer.Typer:
                 out.emit_json(profile.model_dump(mode="json"))
             else:
                 print_profile(out, profile)
+            return EXIT_OK
+
+        execute(ctx, Options(verbose, lang, json_output), body)
+
+    @app.command("generate", help=t("cli.help.generate"))
+    def generate_command(
+        ctx: typer.Context,
+        path: ProjectPath = Path("."),
+        target: Annotated[str, typer.Option("--target", help=t("cli.help.target"))] = "all",
+        force: Annotated[bool, typer.Option("--force", help=t("cli.help.force"))] = False,
+        rescan: Annotated[bool, typer.Option("--rescan", help=t("cli.help.rescan"))] = False,
+        no_llm: Annotated[bool, typer.Option("--no-llm", help=t("cli.help.no_llm"))] = False,
+        verbose: Verbose = False,
+        lang: Lang = None,
+        json_output: Json = False,
+    ) -> None:
+        def body(out: Output) -> int:
+            root = path.resolve()
+            result = generate(
+                root,
+                target=target,
+                force=force,
+                rescan=rescan,
+                confirm=confirm_overwrite(out),
+            )
+            print_generation(out, result)
+            ignored = check_env_ignored(out, root, result.env_ignored)
+            out.success(t("generate.done"))
+            if out.json_mode:
+                out.emit_json(
+                    {
+                        "ok": True,
+                        "from_existing_spec": result.from_existing_spec,
+                        "env_ignored": ignored,
+                        **result.files.as_dict(),
+                    }
+                )
             return EXIT_OK
 
         execute(ctx, Options(verbose, lang, json_output), body)
