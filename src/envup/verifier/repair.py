@@ -27,6 +27,7 @@ from envup.policy import (
     check_dockerfile_policy,
     check_dockerignore_policy,
     check_spec_policy,
+    execution_changes,
     with_header,
 )
 from envup.scanner import ProjectFiles, scan
@@ -117,9 +118,15 @@ class AutoRepairer:
         client: LLMClient | None = None,
         *,
         announce: Callable[[], None] | None = None,
+        approve: Callable[[], bool] | None = None,
     ):
+        """``approve`` decides about LLM edits that change what gets executed.
+
+        Without it (nobody to ask) such edits are not applied.
+        """
         self.client = client
         self.announce = announce
+        self.approve = approve
         self.history: list[str] = []
         self._tried: set[tuple[str, str]] = set()
         self._profile_text: str | None = None
@@ -142,27 +149,64 @@ class AutoRepairer:
 
     # --- applying ------------------------------------------------------------
 
-    def _apply(
-        self, session: VerifySession, attempt: Attempt, changes: dict[str, tuple[str, str]]
-    ) -> list[str]:
-        """Show the diff, keep originals in the run folder, then write."""
+    @staticmethod
+    def _show(session: VerifySession, changes: dict[str, tuple[str, str]]) -> str:
         diffs = []
         for name, (old, new) in changes.items():
             diff = unified_diff(name, old, new)
             diffs.append(diff)
             session.out.step(t("llm.changing", path=name))
             show_diff(session.out, diff)
+        return "".join(diffs)
+
+    def _write(
+        self,
+        session: VerifySession,
+        attempt: Attempt,
+        changes: dict[str, tuple[str, str]],
+        diff: str,
+    ) -> list[str]:
+        """Keep the originals in the run folder, then write the new contents."""
+        for name, (old, _) in changes.items():
             backup = attempt.directory / "before" / name
             backup.parent.mkdir(parents=True, exist_ok=True)
             backup.write_bytes(old.encode("utf-8"))
-        (attempt.directory / "changes.diff").write_text(
-            "".join(diffs), encoding="utf-8", newline="\n"
-        )
+        (attempt.directory / "changes.diff").write_text(diff, encoding="utf-8", newline="\n")
         for name, (_, new) in changes.items():
             (session.root / name).write_bytes(new.encode("utf-8"))
             self._tried.add((name, new))
-        self.history.append("".join(diffs))
+        self.history.append(diff)
         return list(changes)
+
+    def _apply(
+        self, session: VerifySession, attempt: Attempt, changes: dict[str, tuple[str, str]]
+    ) -> list[str]:
+        return self._write(session, attempt, changes, self._show(session, changes))
+
+    def _refusal(
+        self,
+        session: VerifySession,
+        attempt: Attempt,
+        changes: dict[str, tuple[str, str]],
+        diff: str,
+    ) -> str | None:
+        """Ask about edits that change commands; return why they were not applied."""
+        sensitive = [
+            item
+            for name, (old, new) in changes.items()
+            for item in execution_changes(name, old, new)
+        ]
+        if not sensitive:
+            return None
+        session.out.warn(t("llm.command_changes", items=", ".join(sensitive)))
+        if self.approve is not None and self.approve():
+            return None
+        proposed = attempt.directory / "proposed.diff"
+        proposed.write_text(diff, encoding="utf-8", newline="\n")
+        key = "llm.commands_need_terminal" if self.approve is None else "llm.commands_declined"
+        message = t(key, path=proposed.relative_to(session.root).as_posix())
+        session.out.warn(message)
+        return message
 
     def _platform_rule(self, session: VerifySession, attempt: Attempt) -> Repair:
         """An image without arm64 support: ask Docker to emulate amd64."""
@@ -250,7 +294,12 @@ class AutoRepairer:
                 for change in answer.changes:
                     if change.path in changes and change.reason:
                         session.out.info(f"{change.path}: {change.reason}")
-                result.applied = self._apply(session, attempt, changes)
+                diff = self._show(session, changes)
+                refused = self._refusal(session, attempt, changes, diff)
+                if refused:
+                    result.suggestions = [*answer.suggestions, refused]
+                else:
+                    result.applied = self._write(session, attempt, changes, diff)
                 return result
             if not problems:
                 return result

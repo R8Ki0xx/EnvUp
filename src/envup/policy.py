@@ -41,6 +41,104 @@ def with_header(content: str) -> str:
     return f"# {HEADER_MARK} v{__version__}\n{text}"
 
 
+def dockerfile_instructions(content: str) -> list[str]:
+    """Logical instruction lines, read the way Docker reads them."""
+    # Docker drops comments and blank lines before joining continued lines.
+    kept = [
+        line
+        for line in content.replace("\r\n", "\n").split("\n")
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    logical = re.sub(r"\\[ \t]*\n", " ", "\n".join(kept))
+    return [line.strip() for line in logical.split("\n") if line.strip()]
+
+
+# Variables that make a runtime execute or load additional code.
+_EXECUTION_VARIABLES = {
+    "BASH_ENV", "ENV", "GRADLE_OPTS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "MAVEN_OPTS",
+    "NODE_OPTIONS", "PATH", "PERL5OPT", "PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "RUBYOPT",
+    "SHELL", "_JAVA_OPTIONS",
+}  # fmt: skip
+_EXECUTION_PREFIXES = ("LD_", "NPM_CONFIG_")
+
+
+def _runs_code(variable: str) -> bool:
+    name = variable.upper()
+    return name in _EXECUTION_VARIABLES or name.startswith(_EXECUTION_PREFIXES)
+
+
+def _dockerfile_commands(content: str) -> dict[str, list[tuple[str, str]]]:
+    """Instruction name -> ``(stage, text)`` for everything that runs something."""
+    result: dict[str, list[tuple[str, str]]] = {}
+    stage = ""
+    for line in dockerfile_instructions(content):
+        words = line.split()
+        instruction = words[0].upper()
+        if instruction == "FROM":
+            arguments = [w for w in words[1:] if not w.startswith("--")]
+            named = len(arguments) > 2 and arguments[1].upper() == "AS"
+            stage = arguments[2] if named else (arguments[0] if arguments else "")
+            continue
+        if instruction == "ENV":
+            rest = line.split(None, 1)[1] if len(words) > 1 else ""
+            pairs = re.findall(r"([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|\S*)", rest)
+            if not pairs and len(words) > 2:
+                pairs = [(words[1], line.split(None, 2)[2])]
+            for key, value in pairs:
+                if _runs_code(key):
+                    result.setdefault(f"ENV {key}", []).append((stage, value))
+        elif instruction in ("RUN", "CMD", "ENTRYPOINT", "HEALTHCHECK", "SHELL"):
+            result.setdefault(instruction, []).append((stage, " ".join(words[1:])))
+    return result
+
+
+def _environment_of(service: dict) -> dict[str, str]:
+    values = service.get("environment") or {}
+    if isinstance(values, list):
+        values = dict(str(item).partition("=")[::2] for item in values)
+    return {str(k): str(v) for k, v in values.items() if _runs_code(str(k))}
+
+
+def _yaml_commands(content: str, keys: tuple[str, ...]) -> dict[str, object]:
+    """``service.setting`` -> value for the settings that decide what gets executed."""
+    data = _load(content)
+    result: dict[str, object] = {}
+    for name, service in ((data or {}).get("services") or {}).items():
+        service = service or {}
+        for key in keys:
+            if service.get(key) not in (None, [], {}):
+                result[f"{name}.{key}"] = service[key]
+        build = service.get("build")
+        if isinstance(build, dict) and build.get("args"):
+            result[f"{name}.build.args"] = build["args"]
+        for variable, value in _environment_of(service).items():
+            result[f"{name}.environment.{variable}"] = value
+    return result
+
+
+def execution_changes(name: str, old: str, new: str) -> list[str]:
+    """What an edit changes about the commands run while building or starting.
+
+    Anything that cannot be parsed counts as a change.
+    """
+    file_name = name.rsplit("/", 1)[-1]
+    try:
+        if file_name.startswith("Dockerfile"):
+            before, after = _dockerfile_commands(old), _dockerfile_commands(new)
+        elif file_name == "compose.yaml":
+            keys = ("command", "entrypoint", "healthcheck")
+            before, after = _yaml_commands(old, keys), _yaml_commands(new, keys)
+        elif file_name == "envup.yaml":
+            keys = ("start", "build", "system_packages")
+            before, after = _yaml_commands(old, keys), _yaml_commands(new, keys)
+        else:
+            return []
+    except (YAMLError, AttributeError, TypeError, ValueError):
+        return [name]
+    changed = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
+    return [f"{name}: {key}" for key in changed]
+
+
 def check_dockerfile_policy(content: str, required_stage: str = "runtime") -> list[str]:
     problems = [
         f"line {f.line}: {f.rule}" for f in check_artifacts({"Dockerfile": content})
@@ -50,13 +148,7 @@ def check_dockerfile_policy(content: str, required_stage: str = "runtime") -> li
     # stage name -> effective user (None while unknown/root by default)
     stages: dict[str, str | None] = {}
     current: str | None = None
-    # Docker drops comments and blank lines before joining continued lines.
-    kept = [x for x in content.split("\n") if x.strip() and not x.lstrip().startswith("#")]
-    logical = re.sub(r"\\[ \t]*\n", " ", "\n".join(kept))
-    for raw in logical.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
+    for line in dockerfile_instructions(content):
         words = line.split()
         instruction = words[0].upper()
         if instruction == "ONBUILD":

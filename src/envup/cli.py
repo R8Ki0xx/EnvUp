@@ -89,10 +89,21 @@ def build_assistant(out: Output, no_llm: bool) -> Assistant | None:
     return Assistant(LLMClient(create_provider(config)), out)
 
 
-def build_repairer(assistant: Assistant | None) -> AutoRepairer:
+def command_approval(out: Output, allowed: bool) -> Callable[[], bool] | None:
+    """Who decides about LLM edits to commands: the flag, the user, or nobody."""
+    if allowed:
+        return lambda: True
+    if not out.interactive:
+        return None
+    return lambda: out.confirm(t("llm.confirm_commands"), default=False)
+
+
+def build_repairer(
+    assistant: Assistant | None, approve: Callable[[], bool] | None = None
+) -> AutoRepairer:
     if assistant is None:
         return AutoRepairer()
-    return AutoRepairer(assistant.client, announce=assistant.announce)
+    return AutoRepairer(assistant.client, announce=assistant.announce, approve=approve)
 
 
 def print_usage(out: Output, assistant: Assistant | None) -> dict:
@@ -186,8 +197,10 @@ def run_verify(
     *,
     fix: bool,
     max_retries: int,
+    allow_commands: bool = False,
 ) -> VerifyResult:
-    repairer = build_repairer(assistant) if fix else None
+    approve = command_approval(out, allow_commands)
+    repairer = build_repairer(assistant, approve) if fix else None
     result = verify_loop(session, repairer=repairer, max_retries=max_retries)
     print_result(out, result, session.root)
     return result
@@ -216,6 +229,9 @@ def build_app() -> typer.Typer:
     Force = Annotated[bool, typer.Option("--force", help=t("cli.help.force"))]
     NoLlm = Annotated[bool, typer.Option("--no-llm", help=t("cli.help.no_llm"))]
     Yes = Annotated[bool, typer.Option("--yes", "-y", help=t("cli.help.yes"))]
+    AllowCommands = Annotated[
+        bool, typer.Option("--allow-command-changes", help=t("cli.help.allow_commands"))
+    ]
     Timeout = Annotated[int, typer.Option("--timeout", min=1, help=t("cli.help.timeout"))]
     MaxRetries = Annotated[
         int, typer.Option("--max-retries", min=0, help=t("cli.help.max_retries"))
@@ -254,6 +270,7 @@ def build_app() -> typer.Typer:
         force: Force = False,
         max_retries: MaxRetries = 3,
         timeout: Timeout = 600,
+        allow_commands: AllowCommands = False,
         verbose: Verbose = False,
         lang: Lang = None,
         json_output: Json = False,
@@ -292,7 +309,14 @@ def build_app() -> typer.Typer:
                 if error.exit_code == EXIT_DOCKER:
                     out.warn(t("init.generated_not_verified"))
                 raise
-            result = run_verify(out, session, assistant, fix=True, max_retries=max_retries)
+            result = run_verify(
+                out,
+                session,
+                assistant,
+                fix=True,
+                max_retries=max_retries,
+                allow_commands=allow_commands,
+            )
             payload["verify"] = result.as_dict(root)
             payload["llm_usage"] = print_usage(out, assistant)
             if result.ok:
@@ -359,6 +383,7 @@ def build_app() -> typer.Typer:
         timeout: Timeout = 600,
         keep: Annotated[bool, typer.Option("--keep", help=t("cli.help.keep"))] = False,
         no_llm: NoLlm = False,
+        allow_commands: AllowCommands = False,
         verbose: Verbose = False,
         lang: Lang = None,
         json_output: Json = False,
@@ -367,7 +392,14 @@ def build_app() -> typer.Typer:
             root = path.resolve()
             session = VerifySession(root, out, timeout=timeout, keep=keep)
             assistant = build_assistant(out, no_fix or no_llm)
-            result = run_verify(out, session, assistant, fix=not no_fix, max_retries=max_retries)
+            result = run_verify(
+                out,
+                session,
+                assistant,
+                fix=not no_fix,
+                max_retries=max_retries,
+                allow_commands=allow_commands,
+            )
             usage = print_usage(out, assistant)
             if out.json_mode:
                 out.emit_json({**result.as_dict(root), "llm_usage": usage})

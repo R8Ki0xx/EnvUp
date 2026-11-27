@@ -51,6 +51,11 @@
   "llm.not_editable": "只能修改 envup 生成的配置文件",
   "llm.no_difference": "内容没有变化",
   "llm.repeated": "这个修改之前试过了",
+  "llm.command_changes": "这次修改涉及启动或构建时执行的内容：{items}",
+  "llm.confirm_commands": "这些内容会在容器里执行（容器能读到 .env 里的变量）。请看过上面的 diff 后决定：应用并继续验证？",
+  "llm.commands_declined": "没有应用这次修改。建议的改动保存在 {path}。",
+  "llm.commands_need_terminal": "当前无法交互确认，没有应用涉及命令的修改。检查 {path} 后，可加 --allow-command-changes 重新运行。",
+  "cli.help.allow_commands": "自动修复修改启动或构建命令时不再询问（请只在信任当前项目和模型时使用）。",
   "llm.usage": "LLM 用量：{requests} 次请求，约 {input} 输入 token + {output} 输出 token{note}",
   "llm.usage_estimated": "（接口未返回用量，为估算值）",
   "llm.usage_none": "LLM 用量：0 token（没有调用 LLM）"

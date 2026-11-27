@@ -76,7 +76,9 @@ def test_broken_configuration_is_repaired(fixture, damage, fixture_copy):
         provider = Scripted(json.dumps(reply))
 
     session = VerifySession(root, Output(), timeout=900)
-    result = verify_loop(session, repairer=AutoRepairer(LLMClient(provider)), max_retries=3)
+    # Restoring a RUN line needs consent; the test plays the user who agrees.
+    repairer = AutoRepairer(LLMClient(provider), approve=lambda: True)
+    result = verify_loop(session, repairer=repairer, max_retries=3)
     failure = result.attempts[-1].failure
     assert result.ok, f"{failure.stage}/{failure.reason}\n{failure.log[-3000:]}"
     assert 2 <= len(result.attempts) <= 4
