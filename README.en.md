@@ -16,7 +16,7 @@ Requirements: Python 3.10+ and a running [Docker](https://docs.docker.com/get-do
 Not on PyPI yet, so install from source:
 
 ```bash
-git clone <this repository> envup
+git clone https://github.com/R8Ki0xx/EnvUp.git envup
 cd envup
 uv tool install .      # or pipx install .
 envup doctor

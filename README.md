@@ -16,7 +16,7 @@
 目前还没有发布到 PyPI，请从源码安装：
 
 ```bash
-git clone <本仓库地址> envup
+git clone https://github.com/R8Ki0xx/EnvUp.git envup
 cd envup
 uv tool install .      # 或 pipx install .
 envup doctor
